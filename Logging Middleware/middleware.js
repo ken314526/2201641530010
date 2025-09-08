@@ -1,6 +1,6 @@
 const axios = require("axios");
 
-const API_URL = process.env.LOG_API_LINK;
+const API_URL = process.env.LOG_API_KEY;
 
 const allowedStacks = ["backend", "frontend"];
 const allowedLevels = ["debug", "info", "warn", "error", "fatal"];
@@ -19,7 +19,7 @@ function isValidPackage(stack, pkg) {
   return false;
 }
 
-async function LOG(stack, level, packageName, message) {
+async function Log(stack, level, packageName, message) {
   stack = stack.toLowerCase();
   level = level.toLowerCase();
   packageName = packageName.toLowerCase();
@@ -40,14 +40,16 @@ async function LOG(stack, level, packageName, message) {
   }
 
   const payload = { stack, level, package: packageName, message };
+  const ACCESS_TOKEN = process.env.ACCESS_TOKEN;
 
   try {
     const response = await axios.post(API_URL, payload, {
       headers: {
         "Content-Type": "application/json",
-        Authorization: `Bearer ${process.env.LOG_API_KEY}`,
+        Authorization: `Bearer ${ACCESS_TOKEN}`,
       },
     });
+
     return response.data;
   } catch (error) {
     if (error.response) {
@@ -62,4 +64,30 @@ async function LOG(stack, level, packageName, message) {
   }
 }
 
-module.exports = { LOG };
+async function middlewareHandler(req, res, next) {
+  try {
+    const url = req.originalUrl || req.url;
+    const method = req.method;
+    const ip = req.ip || req.connection.remoteAddress || "unknown";
+    const userAgent = req.get("User-Agent") || "unknown";
+    const timestamp = new Date().toISOString();
+
+    const data = `URL: ${url}, Method: ${method}, IP: ${ip}, User-Agent: ${userAgent}, Timestamp: ${timestamp}, Additional Info: Processing request for ${method} ${url}`;
+    const truncatedData = data.substring(0, 45);
+
+    
+    await Log("backend", "info", "handler", `Handler started processing ${method} ${url}`);
+    await Log("backend", "debug", "service", truncatedData);
+
+    next();
+  } catch (error) {
+    if (error instanceof Error) {
+      await Log("backend", "fatal", "handler", `Handler error: ${error.message}`);
+    } else {
+      await Log("backend", "fatal", "handler", "Handler error: Unknown error");
+    }
+    next(error);
+  }
+}
+
+module.exports = { middlewareHandler };

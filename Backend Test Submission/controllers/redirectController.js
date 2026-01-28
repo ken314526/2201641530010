@@ -17,15 +17,15 @@ module.exports.redirect =  async (req, res) => {
       return res.status(410).json({ error: "This link has expired." });
     }
 
-    urlEntry.totalClicks += 1;
-    urlEntry.clickData.push({
+    Url.incrementClicks(urlEntry);
+
+    Url.pushClickData(urlEntry, {
       timestamp: new Date(),
       referrer: req.get("Referrer") || "direct",
       location: req.ip || "unknown"
     });
 
-    await urlEntry.save();
-
+    await Url.save(urlEntry);
     return res.redirect(urlEntry.originalUrl);
 
   } catch (err) {

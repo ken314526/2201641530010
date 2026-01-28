@@ -27,7 +27,7 @@ module.exports.createShortUrl = async (req, res) => {
           exists.totalClicks = 0;
           exists.clickData = [];
 
-          await exists.save();
+          await Url.save(exists);
 
           return res.status(200).json({
             shortLink: exists.shortLink,
